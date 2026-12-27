@@ -132,13 +132,23 @@ export const AndroidCodeViewer: React.FC = () => {
             );
           })}
 
-          <div className="mt-6 p-3 bg-slate-900/80 rounded-2xl border border-slate-800 text-[11px] text-slate-400 space-y-1.5">
+          <div className="mt-4 p-3 bg-indigo-950/40 rounded-2xl border border-indigo-500/30 text-[11px] text-slate-300 space-y-1.5">
+            <div className="font-bold text-indigo-300 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+              <span>GitHub Actions CI/CD</span>
+            </div>
+            <p className="text-[10px] text-slate-400 leading-normal">
+              Push to GitHub triggers <code className="text-indigo-300">.github/workflows/build-apk.yml</code> automatically assembling <code className="text-emerald-400">app-debug.apk</code>.
+            </p>
+          </div>
+
+          <div className="mt-2 p-3 bg-slate-900/80 rounded-2xl border border-slate-800 text-[11px] text-slate-400 space-y-1.5">
             <div className="font-bold text-slate-200 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <Layers className="w-3.5 h-3.5 text-amber-400" />
               <span>Android Studio Ready</span>
             </div>
-            <p>
-              Target SDK 35, Jetpack Compose Material 3 BOM, and Google Play Services Location preconfigured.
+            <p className="text-[10px] text-slate-400 leading-normal">
+              Target SDK 35, Jetpack Compose Material 3 BOM, FusedLocationProviderClient, and TelephonyManager.
             </p>
           </div>
         </div>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">NetFinder</string>
+    <string name="scan_title">Telephony Auto-Scan</string>
+</resources>
