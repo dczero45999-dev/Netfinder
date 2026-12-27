@@ -50,7 +50,6 @@ jobs:
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$KEY_PASSWORD" \
             --no-daemon
-
       - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
         with:
