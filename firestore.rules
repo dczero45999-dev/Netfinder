@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidSignalReport(data) {
+      return data.keys().hasAll(['areaKey', 'operator', 'networkType', 'deviceModel', 'downloadMbps', 'uploadMbps', 'pingMs']) &&
+             data.areaKey is string && data.areaKey.size() <= 64 &&
+             data.operator is string && data.operator.size() <= 32 &&
+             data.networkType is string && data.networkType.size() <= 16 &&
+             data.deviceModel is string && data.deviceModel.size() <= 100 &&
+             (data.dbm is number || data.signalDbm is number) &&
+             ((data.lat is number && data.lon is number) || (data.latitude is number && data.longitude is number)) &&
+             data.downloadMbps is number && data.downloadMbps >= 0 && data.downloadMbps <= 5000 &&
+             data.uploadMbps is number && data.uploadMbps >= 0 && data.uploadMbps <= 2000 &&
+             data.pingMs is number && data.pingMs >= 0 && data.pingMs <= 10000;
+    }
+
+    function isValidAreaSummary(data) {
+      return data.keys().hasAll(['areaKey', 'totalReportCount', 'has5G', 'has4G', 'has2G']) &&
+             data.areaKey is string && data.areaKey.size() <= 64 &&
+             data.totalReportCount is number && data.totalReportCount >= 0 &&
+             data.has5G is bool &&
+             data.has4G is bool &&
+             data.has2G is bool;
+    }
+
+    function isValidSpeedTest(data) {
+      return data.keys().hasAll(['areaKey', 'operator', 'networkType', 'downloadMbps', 'uploadMbps', 'pingMs']) &&
+             data.areaKey is string && data.areaKey.size() <= 64 &&
+             data.operator is string && data.operator.size() <= 32 &&
+             data.networkType is string && data.networkType.size() <= 16 &&
+             data.downloadMbps is number && data.downloadMbps >= 0 && data.downloadMbps <= 5000 &&
+             data.uploadMbps is number && data.uploadMbps >= 0 && data.uploadMbps <= 2000 &&
+             data.pingMs is number && data.pingMs >= 0 && data.pingMs <= 10000;
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Crowdsourced signal reports
+    match /signal_reports/{reportId} {
+      allow get, list: if true;
+      allow create: if isValidId(reportId) && isValidSignalReport(incoming());
+      allow update, delete: if false;
+    }
+
+    // Aggregated area summaries keyed by areaKey
+    match /area_summaries/{areaKey} {
+      allow get, list: if true;
+      allow create, update: if isValidId(areaKey) && isValidAreaSummary(incoming());
+      allow delete: if false;
+    }
+
+    // Dedicated real-time speed test results
+    match /speed_tests/{testId} {
+      allow get, list: if true;
+      allow create: if isValidId(testId) && isValidSpeedTest(incoming());
+      allow update, delete: if false;
+    }
+
+    // Test connection doc
+    match /test/{docId} {
+      allow read: if true;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "NetFinder - SIM Operator & 5G Coverage Finder",
+  "description": "Crowdsourced 5G and 2G SIM operator ranking (Jio, Airtel, Vi, BSNL) by signal strength (dBm) and speed with real-time Firestore sync.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
