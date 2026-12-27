@@ -82,9 +82,9 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
                     it.copy(
                         areaKey = summary.areaKey,
                         locationName = summary.locationName,
-                        has5GAvailableHere = summary.has5G,
-                        has4GAvailableHere = summary.has4G,
-                        has2GAvailableHere = summary.has2G,
+                        has5G = summary.has5G,
+                        has4G = summary.has4G,
+                        has2G = summary.has2G,
                         totalReportCount = summary.totalReportCount,
                         rankedOperators = summary.rankedOperators
                     )
