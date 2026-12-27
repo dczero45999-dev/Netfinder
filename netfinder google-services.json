@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "717213607103",
+    "project_id": "netfinder-b56ce",
+    "storage_bucket": "netfinder-b56ce.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:717213607103:android:f960ca23959a993454d20a",
+        "android_client_info": {
+          "package_name": "com.example.netfinder"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDRLOTnra821thySKqVv347qxjciRavPLw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
