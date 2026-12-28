@@ -464,7 +464,7 @@ fun HomeScreen(
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text("Signal", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${op.avgSignalDbm} dBm", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFFFBBF24))
+                                    Text("${op.avgDbm} dBm", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFFFBBF24))
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text("Avg Download", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
