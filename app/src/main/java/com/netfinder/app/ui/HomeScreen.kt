@@ -1,6 +1,5 @@
 package com.netfinder.app.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.netfinder.app.NearbyTower
 import com.netfinder.app.data.DeviceHelper
 import com.netfinder.app.data.OperatorAreaModel
 
@@ -26,10 +26,11 @@ fun HomeScreen(
     latitude: Double,
     longitude: Double,
     rankedOperators: List<OperatorAreaModel>,
+    nearbyTowers: List<NearbyTower> = emptyList(),
     is5GAvailableHere: Boolean,
     has4GAvailableHere: Boolean = true,
     has2GAvailableHere: Boolean = true,
-    totalReportCount: Int = 345,
+    totalReportCount: Int = 0,
     isLoading: Boolean = false,
     onRefreshLocation: () -> Unit,
     onStartScan: () -> Unit,
@@ -64,7 +65,7 @@ fun HomeScreen(
                 }
             )
         },
-                bottomBar = {
+        bottomBar = {
             Surface(
                 tonalElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth()
@@ -102,7 +103,6 @@ fun HomeScreen(
                 }
             }
         }
-
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -269,6 +269,59 @@ fun HomeScreen(
                 }
             }
 
+            // OpenCellID Nearby Towers Card
+            if (nearbyTowers.isNotEmpty()) {
+                item {
+                    val grouped = nearbyTowers.groupingBy { it.operator }.eachCount()
+                    ElevatedCard(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Nearby Towers (OpenCellID)",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                                Text(
+                                    "${nearbyTowers.size} towers found",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                listOf("Jio", "Airtel", "Vi", "BSNL").forEach { opName ->
+                                    val count = grouped[opName] ?: 0
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.surface
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(opName, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                            Text("$count", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Section Header
             item {
                 Row(
@@ -299,153 +352,55 @@ fun HomeScreen(
                         Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Header: Rank, Operator, Quality Badge, Pills
+                        // Header: Rank, Operator, Quality Badge
                         Row(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = when (op.rank) {
-                                        1 -> Color(0xFFFBBF24)
-                                        2 -> Color(0xFFCBD5E1)
-                                        3 -> Color(0xFFD97706)
-                                        else -> MaterialTheme.colorScheme.surfaceVariant
-                                    },
-                                    modifier = Modifier.size(28.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            "#${op.rank}",
-                                            fontWeight = FontWeight.Black,
-                                            fontSize = 13.sp,
-                                            color = Color.Black
-                                        )
-                                    }
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                Column {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            op.operator,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 16.sp
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        // Quality Badge
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = when (op.qualityBadge) {
-                                                "Excellent" -> Color(0xFF143E2C)
-                                                "Good" -> Color(0xFF1E3A8A)
-                                                "Fair" -> Color(0xFF451A03)
-                                                else -> Color(0xFF4C0519)
-                                            }
-                                        ) {
-                                            Text(
-                                                "${op.qualityBadge} Signal",
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = when (op.qualityBadge) {
-                                                    "Excellent" -> Color(0xFF34D399)
-                                                    "Good" -> Color(0xFF93C5FD)
-                                                    "Fair" -> Color(0xFFFDE68A)
-                                                    else -> Color(0xFFFCA5A5)
-                                                }
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        "${op.reportCount} scans in cluster • ${op.avgPingMs} ms ping",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            // Availability Pills
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (op.has5G) Color(0xFF143E2C) else MaterialTheme.colorScheme.surfaceVariant
-                                ) {
-                                    Text(
-                                        if (op.has5G) "5G ✅" else "4G Only",
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (op.has5G) Color(0xFF34D399) else Color.Gray
-                                    )
-                                }
-                                Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFF1E3A8A)) {
-                                    Text(
-                                        "4G ✅",
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        fontSize = 11.sp,
-                                        color = Color(0xFF93C5FD)
-                                    )
-                                }
-                                Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFF451A03)) {
-                                    Text(
-                                        "2G ✅",
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        fontSize = 11.sp,
-                                        color = Color(0xFFFDE68A)
-                                    )
-                                }
-                            }
-                        }
-
-                        // Metrics Triplet
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(8.dp),
-                                horizontalArrangement = Arrangement.SpaceAround,
-                                verticalAlignment = Alignment.CenterVertically
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = when (op.rank) {
+                                    1 -> Color(0xFFFBBF24)
+                                    2 -> Color(0xFFCBD5E1)
+                                    3 -> Color(0xFFD97706)
+                                    else -> MaterialTheme.colorScheme.surfaceVariant
+                                },
+                                modifier = Modifier.size(28.dp)
                             ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Signal", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Box(contentAlignment = Alignment.Center) {
                                     Text(
-                                        "${op.avgDbm} dBm",
-                                        fontWeight = FontWeight.Bold,
+                                        "#${op.rank}",
+                                        fontWeight = FontWeight.Black,
                                         fontSize = 13.sp,
-                                        color = when (op.qualityBadge) {
-                                            "Excellent" -> Color(0xFF34D399)
-                                            "Good" -> Color(0xFF93C5FD)
-                                            else -> Color(0xFFFDE68A)
-                                        }
-                                    )
-                                }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Avg Download", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(
-                                        "${op.avgDownloadMbps} Mbps",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("NetScore", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(
-                                        "${op.netScore}/100",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp
+                                        color = Color.Black
                                     )
                                 }
                             }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        op.operator,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    // Quality Badge
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = when (op.qualityBadge) {
+                                            "Excellent" -> Color(0xFF143E2C)
+                                            "Good" -> Color(0xFF1E3A8A)
+                                            "Fair" -> Color(0xFF451A03)
+                                            else -> Color(0xFF4C0519)
+                                        }
+                                    ) {
+                                        Text(
+                                            "${op.qualityBadge} Signal",
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = when (op.qualityBadge) {
+                                                "Excellent" -> Color(0xFF34D399)
+                                                "Good" -> Color(0xFF93C5FD)
+                          
