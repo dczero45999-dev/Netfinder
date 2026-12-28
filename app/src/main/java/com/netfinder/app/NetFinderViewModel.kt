@@ -11,20 +11,21 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class NetFinderUiState(
-    val areaKey: String = "12.93_77.62",
-    val locationName: String = "Koramangala 4th Block, Bengaluru",
-    val latitude: Double = 12.9348,
-    val longitude: Double = 77.6212,
-    val deviceModel: String = "Google Pixel 8 Pro",
-    val is5GAvailableHere: Boolean = true,
-    val has4GAvailableHere: Boolean = true,
-    val has2GAvailableHere: Boolean = true,
-    val totalReportCount: Int = 345,
+    val areaKey: String = "",
+    val locationName: String = "Locating...",
+    val latitude: Double = 0.0,
+    val longitude: Double = 0.0,
+    val deviceModel: String = "",
+    val is5GAvailableHere: Boolean = false,
+    val has4GAvailableHere: Boolean = false,
+    val has2GAvailableHere: Boolean = false,
+    val totalReportCount: Int = 0,
     val rankedOperators: List<OperatorAreaModel> = emptyList(),
     val isScanning: Boolean = false,
     val isRefreshingLocation: Boolean = false,
     val lastSpeedResult: SpeedResult? = null
 )
+
 
 class NetFinderViewModel(application: Application) : AndroidViewModel(application) {
 
