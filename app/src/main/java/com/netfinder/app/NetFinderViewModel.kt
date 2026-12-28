@@ -192,7 +192,7 @@ class OpenCellIdHelper(private val apiKey: String) {
             val towers = mutableListOf<NearbyTower>()
             if (apiKey.isBlank() || apiKey == "YOUR_NEW_OPENCELLID_TOKEN_HERE") return@withContext towers
 
-            val delta = 0.015
+            val delta = 0.008
             val urlStr = "https://opencellid.org/cell/getInArea" +
                     "?key=$apiKey" +
                     "&BBOX=${lat - delta},${lon - delta},${lat + delta},${lon + delta}" +
