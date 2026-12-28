@@ -105,7 +105,7 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
             val speedResult = speedTestHelper.runSpeedTest()
 
             // 2. Scan all visible cell towers
-            val cells = telephonyHelper.scanAllVisibleCells(speedResult)
+            val cells = telephonyHelper.scanAllVisibleCells()
 
             // 3. Upload to Firestore
             val state = _uiState.value
