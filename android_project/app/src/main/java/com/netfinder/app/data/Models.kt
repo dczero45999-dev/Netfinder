@@ -69,3 +69,20 @@ data class DeviceNetworkState(
     val longitude: Double = 0.0,
     val areaKey: String = ""
 )
+/**
+ * Ranked operator model used by NetFinderViewModel & FirestoreRepository
+ */
+data class OperatorAreaModel(
+    val operator: String,
+    val rank: Int,
+    val avgDbm: Int,
+    val avgDownloadMbps: Double,
+    val avgUploadMbps: Double,
+    val avgPingMs: Long,
+    val reportCount: Int,
+    val quality: String,
+    val has5G: Boolean = false,
+    val has4G: Boolean = false,
+    val has2G: Boolean = false,
+    val netScore: Int = 0
+)
