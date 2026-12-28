@@ -134,3 +134,4 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 }
+}
