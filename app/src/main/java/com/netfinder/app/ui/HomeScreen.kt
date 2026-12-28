@@ -64,29 +64,45 @@ fun HomeScreen(
                 }
             )
         },
-        bottomBar = {
+                bottomBar = {
             Surface(
                 tonalElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Button(
                     onClick = onStartScan,
+                    enabled = !isLoading,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp)
                         .height(54.dp),
                     shape = RoundedCornerShape(27.dp)
                 ) {
-                    Icon(Icons.Default.Upload, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "Scan & Share My Signal (1-Tap Auto-Scan)",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.5.dp
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "Scanning & Uploading...",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    } else {
+                        Icon(Icons.Default.Upload, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Scan & Share My Signal (1-Tap Auto-Scan)",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
                 }
             }
         }
+
     ) { padding ->
         LazyColumn(
             modifier = Modifier
