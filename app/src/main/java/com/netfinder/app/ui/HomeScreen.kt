@@ -269,34 +269,36 @@ fun HomeScreen(
                 }
             }
 
-            // OpenCellID Nearby Towers Card
-            if (nearbyTowers.isNotEmpty()) {
-                item {
-                    val grouped = nearbyTowers.groupingBy { it.operator }.eachCount()
-                    ElevatedCard(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                        // OpenCellID Nearby Towers Card (Always visible)
+            item {
+                val grouped = nearbyTowers.groupingBy { it.operator }.eachCount()
+                ElevatedCard(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    "Nearby Towers (OpenCellID)",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp
-                                )
-                                Text(
-                                    "${nearbyTowers.size} towers found",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
+                            Text(
+                                "Nearby Towers (OpenCellID)",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+                            Text(
+                                if (nearbyTowers.isNotEmpty()) "${nearbyTowers.size} towers found" else "No towers found",
+                                fontSize = 11.sp,
+                                color = if (nearbyTowers.isNotEmpty()) Color(0xFF34D399) else Color(0xFFFCA5A5),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        if (nearbyTowers.isNotEmpty()) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -317,10 +319,17 @@ fun HomeScreen(
                                     }
                                 }
                             }
+                        } else {
+                            Text(
+                                "No towers returned for this area. Check your OpenCellID token or tap Refresh GPS Fix.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                            )
                         }
                     }
                 }
             }
+
 
             // Section Header
             item {
