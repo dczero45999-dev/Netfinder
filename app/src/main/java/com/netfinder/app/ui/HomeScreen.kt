@@ -406,3 +406,79 @@ fun HomeScreen(
                               "Fair" -> Color(0xFFFDE68A)
     else -> Color(0xFFFCA5A5)
     
+                                            }
+                                        )
+                                    }
+                                }
+                                Text(
+                                    "${op.reportCount} scans in cluster • ${op.avgPingMs} ms ping",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        // Availability Pills (ഒറ്റവരിയിൽ മുറിയാതെ വൃത്തിയായി നിൽക്കും)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (op.has5G) Color(0xFF143E2C) else MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Text(
+                                    if (op.has5G) "5G ✅" else "4G Only",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (op.has5G) Color(0xFF34D399) else Color.Gray
+                                )
+                            }
+                            Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFF1E3A8A)) {
+                                Text(
+                                    "4G ✅",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF93C5FD)
+                                )
+                            }
+                            Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFF451A03)) {
+                                Text(
+                                    "2G ✅",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    fontSize = 11.sp,
+                                    color = Color(0xFFFDE68A)
+                                )
+                            }
+                        }
+
+                        // Metrics Row
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 10.dp, horizontal = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("Signal", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${op.avgSignalDbm} dBm", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFFFBBF24))
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("Avg Download", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${String.format("%.1f", op.avgDownloadMbps)} Mbps", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("NetScore", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${op.netScore}/100", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
