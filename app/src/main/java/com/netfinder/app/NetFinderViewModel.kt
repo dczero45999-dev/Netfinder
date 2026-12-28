@@ -96,8 +96,9 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun scanAndShareMySignal() {
-        viewModelScope.launch {
+     fun scanAndShareMySignal() {
+    viewModelScope.launch {
+        try {
             _uiState.update { it.copy(isScanning = true) }
 
             // 1. Run live speed test
@@ -122,10 +123,14 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
 
             _uiState.update {
                 it.copy(
-                    isScanning = false,
                     lastSpeedResult = speedResult
                 )
             }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            // Error handling if needed
+        } finally {
+            _uiState.update { it.copy(isScanning = false) }
         }
     }
 }
