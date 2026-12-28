@@ -26,7 +26,6 @@ data class NetFinderUiState(
     val lastSpeedResult: SpeedResult? = null
 )
 
-
 class NetFinderViewModel(application: Application) : AndroidViewModel(application) {
 
     private val locationHelper = LocationHelper(application)
@@ -41,16 +40,6 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
 
     init {
         refreshLocation()
-    }
-
-    private fun loadStarterData() {
-        val sampleRanked = listOf(
-            OperatorAreaModel("Jio", 1, -68, 285.4, 64.2, 18L, 142, "Excellent", has5G = true, has4G = true, has2G = false, netScore = 89),
-            OperatorAreaModel("Airtel", 2, -72, 242.0, 52.8, 22L, 118, "Excellent", has5G = true, has4G = true, has2G = true, netScore = 85),
-            OperatorAreaModel("Vi", 3, -88, 48.5, 11.2, 38L, 54, "Good", has5G = false, has4G = true, has2G = true, netScore = 48),
-            OperatorAreaModel("BSNL", 4, -102, 14.2, 3.4, 75L, 31, "Poor", has5G = false, has4G = true, has2G = true, netScore = 18)
-        )
-        _uiState.update { it.copy(rankedOperators = sampleRanked) }
     }
 
     fun refreshLocation() {
@@ -80,6 +69,7 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun loadAreaSummary(areaKey: String) {
+        if (areaKey.isBlank()) return
         viewModelScope.launch {
             val summary = firestoreRepository.getAreaSummary(areaKey)
             if (summary != null) {
@@ -100,14 +90,33 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
             try {
                 _uiState.update { it.copy(isScanning = true) }
 
+                // 0. ലൊക്കേഷൻ ഇല്ലെങ്കിൽ ആദ്യം ലൊക്കേഷൻ എടുക്കുക
+                var state = _uiState.value
+                if (state.areaKey.isBlank()) {
+                    val loc = locationHelper.getCurrentAccurateLocation()
+                    if (loc != null) {
+                        _uiState.update {
+                            it.copy(
+                                areaKey = loc.areaKey,
+                                locationName = loc.locationName,
+                                latitude = loc.latitude,
+                                longitude = loc.longitude
+                            )
+                        }
+                        state = _uiState.value
+                    } else {
+                        _uiState.update { it.copy(locationName = "Error: GPS Location not found") }
+                        return@launch
+                    }
+                }
+
                 // 1. Run live speed test
                 val speedResult = speedTestHelper.runSpeedTest()
 
-                // 2. Scan all visible cell towers
-                val cells = telephonyHelper.scanAllVisibleCells()
+                // 2. Scan all visible cell towers (speedResult പാസ് ചെയ്യുന്നു)
+                val cells = telephonyHelper.scanAllVisibleCells(speedResult)
 
                 // 3. Upload to Firestore
-                val state = _uiState.value
                 firestoreRepository.saveAutoScanBatchAndUpdateAreaSummary(
                     areaKey = state.areaKey,
                     locationName = state.locationName,
@@ -126,13 +135,13 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                 }
             } catch (e: Exception) {
-    e.printStackTrace()
-    _uiState.update {
-        it.copy(locationName = "Error: ${e.message}")
-    }
-} finally {
-    _uiState.update { it.copy(isScanning = false) }
-}
-      }
+                e.printStackTrace()
+                _uiState.update {
+                    it.copy(locationName = "Error: ${e.message}")
+                }
+            } finally {
+                _uiState.update { it.copy(isScanning = false) }
+            }
+        }
     }
 }
