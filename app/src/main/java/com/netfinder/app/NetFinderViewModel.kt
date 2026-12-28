@@ -22,6 +22,7 @@ data class NetFinderUiState(
     val has2GAvailableHere: Boolean = false,
     val totalReportCount: Int = 0,
     val rankedOperators: List<OperatorAreaModel> = emptyList(),
+    val nearbyTowers: List<NearbyTower> = emptyList(),
     val isScanning: Boolean = false,
     val isRefreshingLocation: Boolean = false,
     val lastSpeedResult: SpeedResult? = null
@@ -33,6 +34,7 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
     private val telephonyHelper = TelephonyHelper(application)
     private val speedTestHelper = SpeedTestHelper()
     private val firestoreRepository = FirestoreRepository()
+    private val openCellIdHelper = OpenCellIdHelper("pk.5a525e436444383693492cdca093f5d1")
 
     private val _uiState = MutableStateFlow(
         NetFinderUiState(deviceModel = DeviceHelper.getDeviceModel())
@@ -58,6 +60,7 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                 }
                 loadAreaSummary(loc.areaKey)
+                loadNearbyTowers(loc.latitude, loc.longitude)
             } else {
                 _uiState.update {
                     it.copy(
@@ -66,6 +69,13 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                 }
             }
+        }
+    }
+
+    private fun loadNearbyTowers(lat: Double, lon: Double) {
+        viewModelScope.launch {
+            val towers = openCellIdHelper.getNearbyTowers(lat, lon)
+            _uiState.update { it.copy(nearbyTowers = towers) }
         }
     }
 
@@ -113,17 +123,19 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                 }
 
-                // 1. Run live speed test (പരമാവധി 8 സെക്കൻഡ് ടൈംഔട്ട്)
-                val speedResult = withTimeoutOrNull(8000L) {
+                // 1. Run live speed test (പരമാവധി 15 സെക്കൻഡ് ടൈംഔട്ട്)
+                val speedResult = withTimeoutOrNull(15000L) {
                     speedTestHelper.runSpeedTest()
                 } ?: SpeedResult(downloadMbps = 0.0, uploadMbps = 0.0, pingMs = 0, jitterMs = 0)
-
 
                 // 2. Scan all visible cell towers
                 val cells = telephonyHelper.scanAllVisibleCells(speedResult)
 
-                // 3. Upload to Firestore (പരമാവധി 10 സെക്കൻഡ് ടൈംഔട്ട്)
-                val uploadSuccess = withTimeoutOrNull(10000L) {
+                // 3. OpenCellID വഴി ചുറ്റുമുള്ള യഥാർത്ഥ ടവറുകൾ ലോഡ് ചെയ്യുക
+                val towers = openCellIdHelper.getNearbyTowers(state.latitude, state.longitude)
+
+                // 4. Upload to Firestore (പരമാവധി 25 സെക്കൻഡ് ടൈംഔട്ട്)
+                val uploadSuccess = withTimeoutOrNull(25000L) {
                     firestoreRepository.saveAutoScanBatchAndUpdateAreaSummary(
                         areaKey = state.areaKey,
                         locationName = state.locationName,
@@ -140,12 +152,13 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
                     return@launch
                 }
 
-                // 4. Reload area summary
+                // 5. Reload area summary
                 loadAreaSummary(state.areaKey)
 
                 _uiState.update {
                     it.copy(
-                        lastSpeedResult = speedResult
+                        lastSpeedResult = speedResult,
+                        nearbyTowers = towers
                     )
                 }
             } catch (e: Exception) {
