@@ -69,13 +69,13 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 loadAreaSummary(loc.areaKey)
             } else {
-    _uiState.update {
-        it.copy(
-            isRefreshingLocation = false,
-            locationName = "Location unavailable (Check GPS/Permission)"
-        )
-    }
-}
+                _uiState.update {
+                    it.copy(
+                        isRefreshingLocation = false,
+                        locationName = "Location unavailable (Check GPS/Permission)"
+                    )
+                }
+            }
         }
     }
 
@@ -87,7 +87,6 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
                     it.copy(
                         areaKey = summary.areaKey,
                         locationName = summary.locationName,
-                    
                         totalReportCount = summary.totalReportCount,
                         rankedOperators = summary.rankedOperators
                     )
@@ -96,42 +95,41 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-     fun scanAndShareMySignal() {
-    viewModelScope.launch {
-        try {
-            _uiState.update { it.copy(isScanning = true) }
+    fun scanAndShareMySignal() {
+        viewModelScope.launch {
+            try {
+                _uiState.update { it.copy(isScanning = true) }
 
-            // 1. Run live speed test
-            val speedResult = speedTestHelper.runSpeedTest()
+                // 1. Run live speed test
+                val speedResult = speedTestHelper.runSpeedTest()
 
-            // 2. Scan all visible cell towers
-            val cells = telephonyHelper.scanAllVisibleCells()
+                // 2. Scan all visible cell towers
+                val cells = telephonyHelper.scanAllVisibleCells()
 
-            // 3. Upload to Firestore
-            val state = _uiState.value
-            firestoreRepository.saveAutoScanBatchAndUpdateAreaSummary(
-                areaKey = state.areaKey,
-                locationName = state.locationName,
-                lat = state.latitude,
-                lon = state.longitude,
-                deviceModel = state.deviceModel,
-                detectedCells = cells
-            )
-
-            // 4. Reload area summary
-            loadAreaSummary(state.areaKey)
-
-            _uiState.update {
-                it.copy(
-                    lastSpeedResult = speedResult
+                // 3. Upload to Firestore
+                val state = _uiState.value
+                firestoreRepository.saveAutoScanBatchAndUpdateAreaSummary(
+                    areaKey = state.areaKey,
+                    locationName = state.locationName,
+                    lat = state.latitude,
+                    lon = state.longitude,
+                    deviceModel = state.deviceModel,
+                    detectedCells = cells
                 )
+
+                // 4. Reload area summary
+                loadAreaSummary(state.areaKey)
+
+                _uiState.update {
+                    it.copy(
+                        lastSpeedResult = speedResult
+                    )
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            } finally {
+                _uiState.update { it.copy(isScanning = false) }
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            // Error handling if needed
-        } finally {
-            _uiState.update { it.copy(isScanning = false) }
         }
     }
-}
 }
