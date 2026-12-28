@@ -40,7 +40,6 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
     val uiState: StateFlow<NetFinderUiState> = _uiState.asStateFlow()
 
     init {
-        loadStarterData()
         refreshLocation()
     }
 
@@ -70,8 +69,13 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 loadAreaSummary(loc.areaKey)
             } else {
-                _uiState.update { it.copy(isRefreshingLocation = false) }
-            }
+    _uiState.update {
+        it.copy(
+            isRefreshingLocation = false,
+            locationName = "Location unavailable (Check GPS/Permission)"
+        )
+    }
+}
         }
     }
 
