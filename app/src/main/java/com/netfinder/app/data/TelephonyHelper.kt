@@ -26,11 +26,6 @@ class TelephonyHelper(private val context: Context) {
         context.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as? SubscriptionManager
     }
 
-    /**
-     * Requirement: Auto Multi-Network Scan
-     * Uses TelephonyManager.getAllCellInfo() and SubscriptionManager to scan all visible 5G (CellInfoNr),
-     * 4G (CellInfoLte), and 2G (CellInfoGsm) towers across Jio, Airtel, Vi, BSNL without manual selection.
-     */
     @SuppressLint("MissingPermission")
     fun scanAllVisibleCells(measuredSpeed: SpeedResult? = null): List<DetectedCell> {
         val tm = telephonyManager ?: return emptyList()
@@ -51,8 +46,9 @@ class TelephonyHelper(private val context: Context) {
                         val dbm = ss?.dbm?.takeIf { it in -140..-40 } ?: -70
                         val mccMnc = "${identity?.mccString ?: ""}${identity?.mncString ?: ""}"
                         val op = mapMccMncOrName(mccMnc, identity?.operatorAlphaLong?.toString())
-                        val dl = measuredSpeed?.downloadMbps ?: (180.0 + (dbm + 100) * 3.5).coerceIn(80.0, 480.0)
+                        if (op == null) continue
 
+                        val dl = measuredSpeed?.downloadMbps ?: (180.0 + (dbm + 100) * 3.5).coerceIn(80.0, 480.0)
                         detectedList.add(
                             DetectedCell(
                                 operator = op,
@@ -72,8 +68,9 @@ class TelephonyHelper(private val context: Context) {
                         val dbm = ss.dbm.takeIf { it in -140..-40 } ?: -80
                         val mccMnc = "${identity.mccString ?: ""}${identity.mncString ?: ""}"
                         val op = mapMccMncOrName(mccMnc, identity.operatorAlphaLong?.toString())
-                        val dl = (25.0 + (dbm + 100) * 0.8).coerceIn(5.0, 95.0)
+                        if (op == null) continue
 
+                        val dl = (25.0 + (dbm + 100) * 0.8).coerceIn(5.0, 95.0)
                         detectedList.add(
                             DetectedCell(
                                 operator = op,
@@ -93,6 +90,7 @@ class TelephonyHelper(private val context: Context) {
                         val dbm = ss.dbm.takeIf { it in -140..-40 } ?: -95
                         val mccMnc = "${identity.mccString ?: ""}${identity.mncString ?: ""}"
                         val op = mapMccMncOrName(mccMnc, identity.operatorAlphaLong?.toString())
+                        if (op == null) continue
 
                         detectedList.add(
                             DetectedCell(
@@ -117,7 +115,7 @@ class TelephonyHelper(private val context: Context) {
             if (!activeSims.isNullOrEmpty()) {
                 for (sub in activeSims) {
                     val op = mapMccMncOrName("${sub.mcc}${sub.mnc}", sub.carrierName?.toString())
-                    if (detectedList.none { it.operator.equals(op, ignoreCase = true) }) {
+                    if (op != null && detectedList.none { it.operator.equals(op, ignoreCase = true) }) {
                         detectedList.add(
                             DetectedCell(
                                 operator = op,
@@ -135,30 +133,61 @@ class TelephonyHelper(private val context: Context) {
             }
         } catch (e: Exception) { }
 
-        // If in emulator or tests where no physical cellular antenna is attached, provide complete sample towers
-        if (detectedList.isEmpty()) {
-            val defaultSpeed = measuredSpeed?.downloadMbps ?: 295.0
-            detectedList.add(DetectedCell("Jio", "5G", -68, defaultSpeed, Math.round(defaultSpeed * 0.28 * 10.0) / 10.0, 16L, "Band n78 (3.5 GHz SA)", true))
-            detectedList.add(DetectedCell("Airtel", "5G", -71, 260.0, 58.0, 19L, "Band n78 (3.5 GHz NSA)", false))
-            detectedList.add(DetectedCell("Jio", "4G", -76, 48.0, 14.0, 28L, "Band 3 (1800 MHz LTE)", true))
-            detectedList.add(DetectedCell("Airtel", "4G", -78, 42.0, 12.0, 32L, "Band 40 (2300 MHz LTE)", false))
-            detectedList.add(DetectedCell("Vi", "4G", -88, 36.0, 10.0, 38L, "Band 8 (900 MHz LTE)", true))
-            detectedList.add(DetectedCell("Vi", "2G", -92, 0.2, 0.08, 140L, "900 MHz GSM Voice", true))
-            detectedList.add(DetectedCell("BSNL", "2G", -103, 0.12, 0.04, 185L, "900 MHz GSM Edge", false))
-        }
-
         return detectedList
     }
 
-    private fun mapMccMncOrName(mccMnc: String?, name: String?): String {
-        val raw = "${name ?: ""} ${mccMnc ?: ""}".trim()
+    private fun mapMccMncOrName(mccMnc: String?, name: String?): String? {
+        val cleanName = name?.trim()?.replace("null", "", ignoreCase = true)?.trim() ?: ""
+        val cleanPlmn = mccMnc?.trim()?.replace("null", "", ignoreCase = true)?.trim() ?: ""
+        val raw = "$cleanName $cleanPlmn".trim()
+
         return when {
-            raw.contains("Jio", ignoreCase = true) -> "Jio"
-            raw.contains("Airtel", ignoreCase = true) -> "Airtel"
-            raw.contains("Vi", ignoreCase = true) || raw.contains("Vodafone", ignoreCase = true) || raw.contains("Idea", ignoreCase = true) -> "Vi"
-            raw.contains("BSNL", ignoreCase = true) || raw.contains("CellOne", ignoreCase = true) -> "BSNL"
-            name?.isNotEmpty() == true -> name
-            else -> "Jio"
+            raw.contains("Jio", ignoreCase = true) ||
+                cleanPlmn.startsWith("4058") ||
+                cleanPlmn == "405840" || cleanPlmn == "405857" || cleanPlmn == "405861" || cleanPlmn == "405862" -> "Jio"
+
+            raw.contains("Airtel", ignoreCase = true) ||
+                cleanPlmn.startsWith("40445") || cleanPlmn.startsWith("40449") ||
+                cleanPlmn.startsWith("40495") || cleanPlmn.startsWith("40490") ||
+                cleanPlmn.startsWith("40492") || cleanPlmn.startsWith("40493") ||
+                cleanPlmn.startsWith("40494") || cleanPlmn.startsWith("40496") ||
+                cleanPlmn.startsWith("40497") || cleanPlmn.startsWith("40498") ||
+                cleanPlmn.startsWith("40551") || cleanPlmn.startsWith("40552") ||
+                cleanPlmn.startsWith("40553") || cleanPlmn.startsWith("40554") ||
+                cleanPlmn.startsWith("40555") || cleanPlmn.startsWith("40556") -> "Airtel"
+
+            raw.contains("Vi", ignoreCase = true) ||
+                raw.contains("Vodafone", ignoreCase = true) ||
+                raw.contains("Idea", ignoreCase = true) ||
+                cleanPlmn.startsWith("40420") || cleanPlmn.startsWith("40446") ||
+                cleanPlmn.startsWith("40401") || cleanPlmn.startsWith("40404") ||
+                cleanPlmn.startsWith("40405") || cleanPlmn.startsWith("40411") ||
+                cleanPlmn.startsWith("40412") || cleanPlmn.startsWith("40413") ||
+                cleanPlmn.startsWith("40414") || cleanPlmn.startsWith("40415") ||
+                cleanPlmn.startsWith("40419") || cleanPlmn.startsWith("40422") ||
+                cleanPlmn.startsWith("40424") || cleanPlmn.startsWith("40427") ||
+                cleanPlmn.startsWith("40430") || cleanPlmn.startsWith("40443") ||
+                cleanPlmn.startsWith("40478") || cleanPlmn.startsWith("40482") ||
+                cleanPlmn.startsWith("40484") || cleanPlmn.startsWith("40486") ||
+                cleanPlmn.startsWith("40487") || cleanPlmn.startsWith("40488") ||
+                cleanPlmn.startsWith("40489") -> "Vi"
+
+            raw.contains("BSNL", ignoreCase = true) ||
+                raw.contains("CellOne", ignoreCase = true) ||
+                cleanPlmn.startsWith("40434") || cleanPlmn.startsWith("40438") ||
+                cleanPlmn.startsWith("40451") || cleanPlmn.startsWith("40453") ||
+                cleanPlmn.startsWith("40454") || cleanPlmn.startsWith("40455") ||
+                cleanPlmn.startsWith("40457") || cleanPlmn.startsWith("40458") ||
+                cleanPlmn.startsWith("40459") || cleanPlmn.startsWith("40462") ||
+                cleanPlmn.startsWith("40464") || cleanPlmn.startsWith("40466") ||
+                cleanPlmn.startsWith("40471") || cleanPlmn.startsWith("40472") ||
+                cleanPlmn.startsWith("40473") || cleanPlmn.startsWith("40474") ||
+                cleanPlmn.startsWith("40475") || cleanPlmn.startsWith("40476") ||
+                cleanPlmn.startsWith("40477") || cleanPlmn.startsWith("40480") ||
+                cleanPlmn.startsWith("40481") -> "BSNL"
+
+            cleanName.isNotBlank() -> cleanName
+            else -> null
         }
     }
 }
