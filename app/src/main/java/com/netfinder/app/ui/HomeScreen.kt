@@ -403,4 +403,6 @@ fun HomeScreen(
                                             color = when (op.qualityBadge) {
                                                 "Excellent" -> Color(0xFF34D399)
                                                 "Good" -> Color(0xFF93C5FD)
-                          
+                              "Fair" -> Color(0xFFFDE68A)
+    else -> Color(0xFFFCA5A5)
+    
