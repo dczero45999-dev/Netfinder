@@ -126,10 +126,13 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
-            } finally {
-                _uiState.update { it.copy(isScanning = false) }
-            }
-        }
+    e.printStackTrace()
+    _uiState.update {
+        it.copy(locationName = "Error: ${e.message}")
+    }
+} finally {
+    _uiState.update { it.copy(isScanning = false) }
+}
+      }
     }
 }
