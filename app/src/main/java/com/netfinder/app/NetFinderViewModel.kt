@@ -10,6 +10,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
 
 data class NetFinderUiState(
     val areaKey: String = "",
@@ -169,6 +174,73 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
             } finally {
                 _uiState.update { it.copy(isScanning = false) }
             }
+        }
+    }
+}
+data class NearbyTower(
+    val operator: String,
+    val radio: String,
+    val lat: Double,
+    val lon: Double,
+    val cellId: Long
+)
+
+class OpenCellIdHelper(private val apiKey: String) {
+
+    suspend fun getNearbyTowers(lat: Double, lon: Double): List<NearbyTower> =
+        withContext(Dispatchers.IO) {
+            val towers = mutableListOf<NearbyTower>()
+            if (apiKey.isBlank() || apiKey == "YOUR_NEW_OPENCELLID_TOKEN_HERE") return@withContext towers
+
+            val delta = 0.015
+            val urlStr = "https://opencellid.org/cell/getInArea" +
+                    "?key=$apiKey" +
+                    "&BBOX=${lat - delta},${lon - delta},${lat + delta},${lon + delta}" +
+                    "&format=json"
+
+            try {
+                val url = URL(urlStr)
+                val conn = url.openConnection() as HttpURLConnection
+                conn.requestMethod = "GET"
+                conn.connectTimeout = 8000
+                conn.readTimeout = 8000
+
+                if (conn.responseCode == 200) {
+                    val response = conn.inputStream.bufferedReader().use { it.readText() }
+                    val jsonObject = org.json.JSONObject(response)
+                    val cells: JSONArray = jsonObject.optJSONArray("cells") ?: JSONArray()
+
+                    for (i in 0 until cells.length()) {
+                        val obj = cells.getJSONObject(i)
+                        val mcc = obj.optInt("mcc", 0)
+                        val mnc = obj.optInt("mnc", 0)
+                        val radio = obj.optString("radio", "Unknown")
+                        val tLat = obj.optDouble("lat", 0.0)
+                        val tLon = obj.optDouble("lon", 0.0)
+                        val cid = obj.optLong("cellid", 0L)
+
+                        val operatorName = mapIndiaMccMnc(mcc, mnc)
+                        if (operatorName != null) {
+                            towers.add(NearbyTower(operatorName, radio, tLat, tLon, cid))
+                        }
+                    }
+                }
+                conn.disconnect()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            towers
+        }
+
+    private fun mapIndiaMccMnc(mcc: Int, mnc: Int): String? {
+        if (mcc != 404 && mcc != 405) return null
+        val code = "$mcc$mnc"
+        return when {
+            code.startsWith("4058") -> "Jio"
+            code in listOf("40445", "40449", "40495", "40490", "40492", "40493", "40494", "40496", "40497", "40498", "40551", "40552", "40553", "40554", "40555", "40556") -> "Airtel"
+            code in listOf("40420", "40446", "40401", "40404", "40405", "40411", "40412", "40413", "40414", "40415", "40419", "40422", "40424", "40427", "40430", "40443", "40478", "40482", "40484", "40486", "40487", "40488", "40489") -> "Vi"
+            code in listOf("40434", "40438", "40451", "40453", "40454", "40455", "40457", "40458", "40459", "40462", "40464", "40466", "40471", "40472", "40473", "40474", "40475", "40476", "40477", "40480", "40481") -> "BSNL"
+            else -> null
         }
     }
 }
