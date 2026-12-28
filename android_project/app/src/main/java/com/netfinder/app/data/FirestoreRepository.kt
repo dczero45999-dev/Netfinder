@@ -6,24 +6,27 @@ import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
 import kotlin.math.roundToInt
 
+data class AreaSummaryModel(
+    val areaKey: String = "",
+    val locationName: String = "",
+    val totalReportCount: Int = 0,
+    val rankedOperators: List<OperatorAreaModel> = emptyList()
+)
+
 class FirestoreRepository(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
 
-    /**
-     * Requirement 2:
-     * Saves one batch of detected cells to "signal_reports" tagged with areaKey, timestamp,
-     * operator, networkType (5G/4G/2G), and dbm.
-     * Atomically aggregates stats in "area_summaries" (keyed by areaKey) with nested maps
-     * per operator and per networkType, plus top-level has5G, has4G, has2G flags.
-     */
     suspend fun saveAutoScanBatchAndUpdateAreaSummary(
         areaKey: String,
-        detectedCells: List<DetectedCell>,
-        latitude: Double,
-        longitude: Double,
-        cityName: String = "Current Area"
+        locationName: String,
+        lat: Double,
+        lon: Double,
+        deviceModel: String,
+        detectedCells: List<DetectedCell>
     ): Result<Unit> = runCatching {
+        if (areaKey.isBlank()) throw IllegalArgumentException("Area key is empty")
+
         val signalReportsCol = firestore.collection("signal_reports")
         val summaryDocRef = firestore.collection("area_summaries").document(areaKey)
 
@@ -35,10 +38,13 @@ class FirestoreRepository(
                 "areaKey" to areaKey,
                 "operator" to cell.operator,
                 "networkType" to cell.networkType,
-                "signalDbm" to cell.signalDbm,
-                "speedMbps" to cell.speedMbps,
-                "latitude" to latitude,
-                "longitude" to longitude,
+                "signalDbm" to cell.dbm,
+                "speedMbps" to cell.downloadMbps,
+                "uploadMbps" to cell.uploadMbps,
+                "pingMs" to cell.pingMs,
+                "latitude" to lat,
+                "longitude" to lon,
+                "deviceModel" to deviceModel,
                 "band" to cell.band,
                 "timestamp" to FieldValue.serverTimestamp()
             )
@@ -49,11 +55,11 @@ class FirestoreRepository(
         // 2. Transaction to update area_summaries/{areaKey}
         firestore.runTransaction { transaction ->
             val snapshot = transaction.get(summaryDocRef)
+            @Suppress("UNCHECKED_CAST")
             val existingOperators = snapshot.get("operators") as? Map<String, Any> ?: emptyMap()
             val mutableOps = existingOperators.toMutableMap()
 
             var totalReportCount = snapshot.getLong("totalReportCount")?.toInt() ?: 0
-
             var areaHas5G = snapshot.getBoolean("has5G") ?: false
             var areaHas4G = snapshot.getBoolean("has4G") ?: false
             var areaHas2G = snapshot.getBoolean("has2G") ?: false
@@ -64,24 +70,27 @@ class FirestoreRepository(
                 if (cell.networkType == "4G") areaHas4G = true
                 if (cell.networkType == "2G") areaHas2G = true
 
+                @Suppress("UNCHECKED_CAST")
                 val opRaw = mutableOps[cell.operator] as? Map<String, Any> ?: emptyMap()
                 val oldOpCount = (opRaw["reportCount"] as? Number)?.toInt() ?: 0
-                val oldOpDbm = (opRaw["overallAvgDbm"] as? Number)?.toInt() ?: cell.signalDbm
-                val oldOpSpeed = (opRaw["overallAvgSpeedMbps"] as? Number)?.toDouble() ?: cell.speedMbps
+                val oldOpDbm = (opRaw["overallAvgDbm"] as? Number)?.toInt() ?: cell.dbm
+                val oldOpSpeed = (opRaw["overallAvgSpeedMbps"] as? Number)?.toDouble() ?: cell.downloadMbps
 
                 val newOpCount = oldOpCount + 1
-                val newOpDbm = (((oldOpDbm * oldOpCount) + cell.signalDbm).toDouble() / newOpCount).roundToInt()
-                val newOpSpeed = Math.round((((oldOpSpeed * oldOpCount) + cell.speedMbps) / newOpCount) * 10.0) / 10.0
+                val newOpDbm = (((oldOpDbm * oldOpCount) + cell.dbm).toDouble() / newOpCount).roundToInt()
+                val newOpSpeed = Math.round((((oldOpSpeed * oldOpCount) + cell.downloadMbps) / newOpCount) * 10.0) / 10.0
 
+                @Suppress("UNCHECKED_CAST")
                 val existingNetworkTypes = (opRaw["networkTypes"] as? Map<String, Any>)?.toMutableMap() ?: mutableMapOf()
+                @Suppress("UNCHECKED_CAST")
                 val existingTypeData = existingNetworkTypes[cell.networkType] as? Map<String, Any> ?: emptyMap()
                 val oldTypeCount = (existingTypeData["reportCount"] as? Number)?.toInt() ?: 0
-                val oldTypeDbm = (existingTypeData["avgDbm"] as? Number)?.toInt() ?: cell.signalDbm
-                val oldTypeSpeed = (existingTypeData["avgSpeedMbps"] as? Number)?.toDouble() ?: cell.speedMbps
+                val oldTypeDbm = (existingTypeData["avgDbm"] as? Number)?.toInt() ?: cell.dbm
+                val oldTypeSpeed = (existingTypeData["avgSpeedMbps"] as? Number)?.toDouble() ?: cell.downloadMbps
 
                 val newTypeCount = oldTypeCount + 1
-                val newTypeDbm = (((oldTypeDbm * oldTypeCount) + cell.signalDbm).toDouble() / newTypeCount).roundToInt()
-                val newTypeSpeed = Math.round((((oldTypeSpeed * oldTypeCount) + cell.speedMbps) / newTypeCount) * 10.0) / 10.0
+                val newTypeDbm = (((oldTypeDbm * oldTypeCount) + cell.dbm).toDouble() / newTypeCount).roundToInt()
+                val newTypeSpeed = Math.round((((oldTypeSpeed * oldTypeCount) + cell.downloadMbps) / newTypeCount) * 10.0) / 10.0
 
                 existingNetworkTypes[cell.networkType] = hashMapOf(
                     "avgDbm" to newTypeDbm,
@@ -107,7 +116,7 @@ class FirestoreRepository(
 
             val summaryDoc = hashMapOf(
                 "areaKey" to areaKey,
-                "cityName" to cityName,
+                "cityName" to locationName,
                 "totalReportCount" to totalReportCount,
                 "has5G" to areaHas5G,
                 "has4G" to areaHas4G,
@@ -118,5 +127,63 @@ class FirestoreRepository(
 
             transaction.set(summaryDocRef, summaryDoc, SetOptions.merge())
         }.await()
+    }
+
+    suspend fun getAreaSummary(areaKey: String): AreaSummaryModel? {
+        if (areaKey.isBlank()) return null
+        return try {
+            val snapshot = firestore.collection("area_summaries").document(areaKey).get().await()
+            if (!snapshot.exists()) return null
+
+            val locationName = snapshot.getString("cityName") ?: "Current Area"
+            val totalReportCount = snapshot.getLong("totalReportCount")?.toInt() ?: 0
+            @Suppress("UNCHECKED_CAST")
+            val opsMap = snapshot.get("operators") as? Map<String, Any> ?: emptyMap()
+
+            val rankedList = opsMap.values.mapNotNull { raw ->
+                @Suppress("UNCHECKED_CAST")
+                val opData = raw as? Map<String, Any> ?: return@mapNotNull null
+                val name = opData["operator"] as? String ?: return@mapNotNull null
+                val dbm = (opData["overallAvgDbm"] as? Number)?.toInt() ?: -90
+                val speed = (opData["overallAvgSpeedMbps"] as? Number)?.toDouble() ?: 0.0
+                val count = (opData["reportCount"] as? Number)?.toInt() ?: 0
+                val has5G = opData["has5G"] as? Boolean ?: false
+                val has4G = opData["has4G"] as? Boolean ?: false
+                val has2G = opData["has2G"] as? Boolean ?: false
+
+                val quality = when {
+                    speed >= 100 -> "Excellent"
+                    speed >= 25 -> "Good"
+                    else -> "Poor"
+                }
+                val score = ((speed / 3.0) + (dbm + 120)).toInt().coerceIn(0, 100)
+
+                OperatorAreaModel(
+                    operator = name,
+                    rank = 0,
+                    avgDbm = dbm,
+                    avgDownloadMbps = speed,
+                    avgUploadMbps = Math.round(speed * 0.25 * 10.0) / 10.0,
+                    avgPingMs = if (has5G) 20L else 35L,
+                    reportCount = count,
+                    quality = quality,
+                    has5G = has5G,
+                    has4G = has4G,
+                    has2G = has2G,
+                    netScore = score
+                )
+            }.sortedByDescending { it.netScore }
+                .mapIndexed { index, model -> model.copy(rank = index + 1) }
+
+            AreaSummaryModel(
+                areaKey = areaKey,
+                locationName = locationName,
+                totalReportCount = totalReportCount,
+                rankedOperators = rankedList
+            )
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
     }
 }
