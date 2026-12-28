@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
                         latitude = state.latitude,
                         longitude = state.longitude,
                         rankedOperators = state.rankedOperators,
+                        nearbyTowers = state.nearbyTowers, 
                         is5GAvailableHere = state.is5GAvailableHere,
                         has4GAvailableHere = state.has4GAvailableHere,
                         has2GAvailableHere = state.has2GAvailableHere,
