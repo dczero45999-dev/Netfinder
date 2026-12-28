@@ -116,7 +116,8 @@ class NetFinderViewModel(application: Application) : AndroidViewModel(applicatio
                 // 1. Run live speed test (പരമാവധി 8 സെക്കൻഡ് ടൈംഔട്ട്)
                 val speedResult = withTimeoutOrNull(8000L) {
                     speedTestHelper.runSpeedTest()
-                } ?: SpeedResult(downloadMbps = 0.0, uploadMbps = 0.0, pingMs = 0)
+                } ?: SpeedResult(downloadMbps = 0.0, uploadMbps = 0.0, pingMs = 0, jitterMs = 0)
+
 
                 // 2. Scan all visible cell towers
                 val cells = telephonyHelper.scanAllVisibleCells(speedResult)
